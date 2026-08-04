@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Akort — Kromatik Gitar Tuner</title>
+
+<!-- iOS ana ekran ayarları -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Akort">
+<meta name="theme-color" content="#17120F">
+
+<style>
+  :root{
+    --panel:#17120F;
+    --panel-2:#211A15;
+    --cream:#EFE4CE;
+    --cream-dim:#9C8E7A;
+    --amber:#E8A33D;
+    --mint:#57BE9C;
+    --rust:#C0522F;
+    --line:rgba(239,228,206,.14);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(120% 70% at 50% -10%, #2B221B 0%, var(--panel) 55%, #0E0B09 100%);
+    color:var(--cream);
+    font-family:"SF Pro Text",-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+    -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;
+    overscroll-behavior:none;
+    display:flex; justify-content:center;
+  }
+  .app{
+    width:100%; max-width:460px;
+    padding:calc(env(safe-area-inset-top) + 18px) 22px calc(env(safe-area-inset-bottom) + 20px);
+    display:flex; flex-direction:column; gap:18px;
+    min-height:100dvh;
+  }
+
+  .eyebrow{
+    display:flex; align-items:center; justify-content:space-between;
+    font-size:11px; letter-spacing:.22em; text-transform:uppercase;
+    color:var(--cream-dim);
+  }
+  .dot{width:7px;height:7px;border-radius:50%;background:#4A3D32;
+       box-shadow:0 0 0 1px rgba(0,0,0,.5) inset; transition:.2s;}
+  .dot.live{background:var(--mint); box-shadow:0 0 10px var(--mint);}
+
+  /* --- plaka --- */
+  .plate{
+    background:linear-gradient(180deg,var(--panel-2),#191310);
+    border:1px solid var(--line);
+    border-radius:18px;
+    padding:26px 20px 20px;
+    box-shadow:0 1px 0 rgba(239,228,206,.07) inset, 0 18px 40px rgba(0,0,0,.45);
+    text-align:center;
+  }
+
+  .note-row{display:flex; align-items:baseline; justify-content:center; gap:6px; min-height:132px;}
+  .note{
+    font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+    font-size:118px; line-height:1; font-weight:600;
+    letter-spacing:-.02em;
+    color:var(--cream);
+    transition:color .18s ease;
+  }
+  .note.tuned{color:var(--mint);}
+  .note.idle{color:#5A4C3E;}
+  .acc{font-size:52px; line-height:1; font-family:inherit; color:var(--amber); align-self:flex-start; margin-top:14px;}
+  .oct{font-size:22px; color:var(--cream-dim); font-variant-numeric:tabular-nums;}
+
+  .hz{
+    font-family:ui-monospace,"SF Mono",Menlo,monospace;
+    font-size:13px; letter-spacing:.12em; color:var(--cream-dim);
+    margin-top:2px;
+  }
+
+  /* --- pip sırası (imza öğe) --- */
+  .pips{display:flex; align-items:center; justify-content:center; gap:7px; margin:22px 0 14px;}
+  .pip{
+    width:12px; height:12px; border-radius:50%;
+    background:#33291F; border:1px solid rgba(0,0,0,.5);
+    transition:background .09s linear, box-shadow .09s linear;
+  }
+  .pip.mid{width:16px; height:16px;}
+  .pip.on{background:var(--amber); box-shadow:0 0 12px rgba(232,163,61,.75);}
+  .pip.mid.on{background:var(--mint); box-shadow:0 0 16px rgba(87,190,156,.85);}
+
+  /* --- cetvel --- */
+  .scale{position:relative; height:34px; margin:0 2px;}
+  .scale svg{width:100%; height:100%; display:block; overflow:visible;}
+  #needle{transition:transform .08s linear;}
+
+  .cents{
+    font-family:ui-monospace,"SF Mono",Menlo,monospace;
+    font-size:12px; letter-spacing:.14em; color:var(--cream-dim);
+    display:flex; justify-content:space-between; margin-top:8px;
+  }
+  .cents b{color:var(--cream); font-weight:600;}
+
+  /* --- teller --- */
+  .strings{display:flex; gap:8px;}
+  .string{
+    flex:1; padding:11px 0; text-align:center; border-radius:11px;
+    border:1px solid var(--line); background:rgba(239,228,206,.03);
+    font-size:15px; font-weight:600; color:var(--cream-dim);
+    transition:.15s;
+  }
+  .string span{display:block; font-size:9px; letter-spacing:.12em; margin-top:3px; opacity:.6;}
+  .string.hit{background:rgba(87,190,156,.14); border-color:rgba(87,190,156,.5); color:var(--cream);}
+
+  /* --- alt satır --- */
+  .footer{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:auto;}
+  .ref{display:flex; align-items:center; gap:10px;
+       font-size:11px; letter-spacing:.18em; text-transform:uppercase; color:var(--cream-dim);}
+  .ref button{
+    width:30px; height:30px; border-radius:9px; border:1px solid var(--line);
+    background:transparent; color:var(--cream); font-size:15px; line-height:1;
+  }
+  .ref b{font-family:ui-monospace,Menlo,monospace; font-size:14px; color:var(--cream); letter-spacing:0; min-width:34px; text-align:center;}
+
+  .start{
+    width:100%; padding:17px; border:0; border-radius:14px;
+    background:var(--cream); color:#17120F;
+    font-size:16px; font-weight:600; letter-spacing:.01em;
+  }
+  .start.listening{background:transparent; color:var(--cream-dim); border:1px solid var(--line);}
+
+  .msg{font-size:12.5px; line-height:1.5; color:var(--cream-dim); text-align:center;}
+  .msg.err{color:var(--rust);}
+  .hint{font-size:11px; color:#6B5B4A; text-align:center; letter-spacing:.03em;}
+
+  @media (prefers-reduced-motion: reduce){ *{transition:none !important;} }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="eyebrow">
+    <span>Kromatik Akort</span>
+    <span style="display:flex;align-items:center;gap:7px;"><span id="statusText">kapalı</span><i class="dot" id="dot"></i></span>
+  </div>
+
+  <div class="plate">
+    <div class="note-row">
+      <div class="note idle" id="note">–</div>
+      <div class="acc" id="acc"></div>
+      <div class="oct" id="oct"></div>
+    </div>
+    <div class="hz" id="hz">— HZ</div>
+
+    <div class="pips" id="pips"></div>
+
+    <div class="scale">
+      <svg viewBox="0 0 300 34" preserveAspectRatio="none" aria-hidden="true">
+        <g id="ticks"></g>
+        <line id="needle" x1="150" y1="2" x2="150" y2="26" stroke="#EFE4CE" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="cents">
+      <span>PES ◂</span><span id="centsVal"><b>—</b> cent</span><span>▸ TİZ</span>
+    </div>
+  </div>
+
+  <div class="strings" id="strings"></div>
+
+  <div class="msg" id="msg">Telе dokun, akort ekranda.</div>
+
+  <div class="footer">
+    <div class="ref">
+      <span>La</span>
+      <button id="refDown" aria-label="Referansı azalt">−</button>
+      <b id="refVal">440</b>
+      <button id="refUp" aria-label="Referansı artır">+</button>
+    </div>
+  </div>
+
+  <button class="start" id="start">Mikrofonu aç</button>
+  <div class="hint" id="hint">Safari → Paylaş → Ana Ekrana Ekle</div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ---------- ikon (ana ekran için) ---------- */
+(function makeIcon(){
+  try{
+    const c=document.createElement("canvas"); c.width=c.height=180;
+    const g=c.getContext("2d");
+    g.fillStyle="#17120F"; g.fillRect(0,0,180,180);
+    g.strokeStyle="#E8A33D"; g.lineWidth=9; g.lineCap="round";
+    g.beginPath(); g.moveTo(62,38); g.lineTo(62,96); g.stroke();
+    g.beginPath(); g.moveTo(118,38); g.lineTo(118,96); g.stroke();
+    g.beginPath(); g.arc(90,96,28,0,Math.PI); g.stroke();
+    g.strokeStyle="#EFE4CE";
+    g.beginPath(); g.moveTo(90,124); g.lineTo(90,150); g.stroke();
+    const url=c.toDataURL("image/png");
+    const l=document.createElement("link"); l.rel="apple-touch-icon"; l.href=url;
+    document.head.appendChild(l);
+    const man={name:"Akort",short_name:"Akort",display:"standalone",orientation:"portrait",
+      background_color:"#17120F",theme_color:"#17120F",start_url:location.href,
+      icons:[{src:url,sizes:"180x180",type:"image/png",purpose:"any"}]};
+    const m=document.createElement("link"); m.rel="manifest";
+    m.href=URL.createObjectURL(new Blob([JSON.stringify(man)],{type:"application/manifest+json"}));
+    document.head.appendChild(m);
+  }catch(e){}
+})();
+
+/* ---------- sabitler ---------- */
+const NAMES=["C","C","D","D","E","F","F","G","G","A","A","B"];
+const SHARP=[0,1,0,1,0,0,1,0,1,0,1,0];
+const OPEN=[{m:40,l:"Mi"},{m:45,l:"La"},{m:50,l:"Re"},{m:55,l:"Sol"},{m:59,l:"Si"},{m:64,l:"Mi"}];
+let a4=440;
+
+/* ---------- DOM ---------- */
+const $=id=>document.getElementById(id);
+const noteEl=$("note"), accEl=$("acc"), octEl=$("oct"), hzEl=$("hz"),
+      centsEl=$("centsVal"), needle=$("needle"), msg=$("msg"),
+      startBtn=$("start"), dot=$("dot"), statusText=$("statusText"),
+      refVal=$("refVal"), hint=$("hint");
+
+/* pipler */
+const pipEls=[];
+for(let i=-5;i<=5;i++){
+  const d=document.createElement("i");
+  d.className="pip"+(i===0?" mid":"");
+  $("pips").appendChild(d); pipEls.push(d);
+}
+/* cetvel çizgileri */
+(function ticks(){
+  const g=$("ticks");
+  for(let c=-50;c<=50;c+=5){
+    const x=150+(c/50)*146;
+    const big=(c%25===0);
+    const ln=document.createElementNS("http://www.w3.org/2000/svg","line");
+    ln.setAttribute("x1",x); ln.setAttribute("x2",x);
+    ln.setAttribute("y1",big?4:9); ln.setAttribute("y2",big?24:19);
+    ln.setAttribute("stroke", c===0?"#57BE9C":"rgba(239,228,206,.22)");
+    ln.setAttribute("stroke-width", c===0?2:1);
+    g.appendChild(ln);
+  }
+})();
+/* teller */
+const stringEls=OPEN.map(s=>{
+  const d=document.createElement("div");
+  d.className="string";
+  d.innerHTML=NAMES[s.m%12]+(SHARP[s.m%12]?"":"")+"<span>"+s.l.toUpperCase()+"</span>";
+  $("strings").appendChild(d); return d;
+});
+
+/* ---------- perde tespiti (McLeod / NSDF) ---------- */
+function detectPitch(buf, sr){
+  const N=buf.length;
+  let rms=0; for(let i=0;i<N;i++) rms+=buf[i]*buf[i];
+  rms=Math.sqrt(rms/N);
+  if(rms<0.006) return null;
+
+  const minLag=Math.max(2,Math.floor(sr/1350));
+  const maxLag=Math.min(Math.floor(sr/58), N>>1);
+  const nsdf=new Float32Array(maxLag+2);
+
+  for(let lag=minLag; lag<=maxLag; lag++){
+    let ac=0, sq=0;
+    for(let i=0,n=N-lag;i<n;i++){
+      const a=buf[i], b=buf[i+lag];
+      ac+=a*b; sq+=a*a+b*b;
+    }
+    nsdf[lag]= sq>1e-12 ? (2*ac)/sq : 0;
+  }
+
+  const peaks=[]; let pos=false, bl=-1, bv=-1;
+  for(let lag=minLag; lag<=maxLag; lag++){
+    const v=nsdf[lag];
+    if(!pos){ if(v>0){pos=true; bv=v; bl=lag;} }
+    else{
+      if(v>bv){bv=v; bl=lag;}
+      if(v<=0){ peaks.push([bl,bv]); pos=false; bv=-1; bl=-1; }
+    }
+  }
+  if(pos&&bl>0) peaks.push([bl,bv]);
+  if(!peaks.length) return null;
+
+  let mx=0; for(const p of peaks) if(p[1]>mx) mx=p[1];
+  if(mx<0.55) return null;
+  const th=mx*0.9;
+  let ch=null; for(const p of peaks){ if(p[1]>=th){ ch=p; break; } }
+  if(!ch) return null;
+
+  let lag=ch[0], shift=0;
+  if(lag>minLag && lag<maxLag){
+    const y1=nsdf[lag-1], y2=nsdf[lag], y3=nsdf[lag+1];
+    const den=2*(2*y2-y1-y3);
+    if(den!==0){ const s=(y3-y1)/den; if(Math.abs(s)<1) shift=s; }
+  }
+  const f=sr/(lag+shift);
+  if(f<58||f>1400) return null;
+  return {freq:f, clarity:ch[1]};
+}
+
+/* ---------- ses ---------- */
+let ctx=null, analyser=null, buf=null, stream=null, raf=0, wake=null;
+let running=false, lastRun=0, lastHit=0;
+const hist=[];
+let curCents=0, tgtCents=0;
+
+async function start(){
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    fail("Mikrofona ulaşılamıyor. Sayfayı https:// üzerinden Safari'de aç."); return;
+  }
+  startBtn.textContent="Bağlanıyor…";
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({audio:{
+      echoCancellation:false, noiseSuppression:false, autoGainControl:false
+    }});
+  }catch(e){
+    fail("Mikrofon izni verilmedi. Ayarlar → Safari → Mikrofon'dan izin ver."); 
+    startBtn.textContent="Mikrofonu aç"; return;
+  }
+  ctx=new (window.AudioContext||window.webkitAudioContext)();
+  await ctx.resume();
+
+  const src=ctx.createMediaStreamSource(stream);
+  const hp=ctx.createBiquadFilter(); hp.type="highpass"; hp.frequency.value=55;
+  const lp=ctx.createBiquadFilter(); lp.type="lowpass";  lp.frequency.value=1600;
+  analyser=ctx.createAnalyser(); analyser.fftSize=4096; analyser.smoothingTimeConstant=0;
+  src.connect(hp); hp.connect(lp); lp.connect(analyser);
+  buf=new Float32Array(analyser.fftSize);
+
+  running=true;
+  dot.classList.add("live"); statusText.textContent="dinliyor";
+  startBtn.classList.add("listening"); startBtn.textContent="Durdur";
+  msg.classList.remove("err"); msg.textContent="Tek tel çal, gövdeyi susturmayı unutma.";
+  keepAwake();
+  loop();
+}
+
+function stop(){
+  running=false;
+  cancelAnimationFrame(raf);
+  if(stream) stream.getTracks().forEach(t=>t.stop());
+  if(ctx) ctx.close();
+  ctx=null; stream=null; hist.length=0;
+  dot.classList.remove("live"); statusText.textContent="kapalı";
+  startBtn.classList.remove("listening"); startBtn.textContent="Mikrofonu aç";
+  if(wake){ try{wake.release();}catch(e){} wake=null; }
+  idle();
+}
+
+function fail(t){ msg.textContent=t; msg.classList.add("err"); }
+
+async function keepAwake(){
+  try{ if("wakeLock" in navigator) wake=await navigator.wakeLock.request("screen"); }catch(e){}
+}
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState==="visible" && running && !wake) keepAwake();
+});
+
+/* ---------- döngü ---------- */
+function loop(){
+  raf=requestAnimationFrame(loop);
+  const now=performance.now();
+
+  curCents += (tgtCents-curCents)*0.25;
+  needle.setAttribute("transform","translate("+(curCents/50*146)+",0)");
+
+  if(now-lastRun<60) return;
+  lastRun=now;
+
+  analyser.getFloatTimeDomainData(buf);
+  const r=detectPitch(buf, ctx.sampleRate);
+
+  if(!r){
+    if(now-lastHit>900) idle();
+    return;
+  }
+  lastHit=now;
+
+  hist.push(r.freq); if(hist.length>5) hist.shift();
+  const s=hist.slice().sort((a,b)=>a-b);
+  const f=s[s.length>>1];
+
+  const midi=69+12*Math.log2(f/a4);
+  const near=Math.round(midi);
+  const cents=(midi-near)*100;
+  render(f, near, cents);
+}
+
+function render(f, midi, cents){
+  const pc=midi%12, oct=Math.floor(midi/12)-1;
+  const tuned=Math.abs(cents)<=4;
+
+  noteEl.textContent=NAMES[pc];
+  noteEl.classList.remove("idle");
+  noteEl.classList.toggle("tuned",tuned);
+  accEl.textContent=SHARP[pc]?"♯":"";
+  octEl.textContent=oct;
+  hzEl.textContent=f.toFixed(1)+" HZ";
+  centsEl.innerHTML="<b>"+(cents>0?"+":"")+cents.toFixed(0)+"</b> cent";
+  tgtCents=Math.max(-50,Math.min(50,cents));
+
+  const step=Math.round(Math.max(-5,Math.min(5,cents/5)));
+  pipEls.forEach((p,i)=>{
+    const v=i-5;
+    const on = tuned ? v===0 : (step>0 ? (v>0&&v<=step) : (v<0&&v>=step));
+    p.classList.toggle("on",!!on);
+  });
+
+  stringEls.forEach((el,i)=> el.classList.toggle("hit", OPEN[i].m===midi));
+}
+
+function idle(){
+  noteEl.textContent="–"; noteEl.className="note idle";
+  accEl.textContent=""; octEl.textContent="";
+  hzEl.textContent="— HZ"; centsEl.innerHTML="<b>—</b> cent";
+  tgtCents=0; hist.length=0;
+  pipEls.forEach(p=>p.classList.remove("on"));
+  stringEls.forEach(el=>el.classList.remove("hit"));
+}
+
+/* ---------- kontroller ---------- */
+startBtn.addEventListener("click",()=> running?stop():start());
+$("refUp").addEventListener("click",()=>setRef(a4+1));
+$("refDown").addEventListener("click",()=>setRef(a4-1));
+function setRef(v){ a4=Math.max(430,Math.min(448,v)); refVal.textContent=a4; }
+
+if(window.navigator.standalone) hint.style.display="none";
+if(location.protocol!=="https:" && location.hostname!=="localhost" && location.protocol!=="file:"){
+  fail("Mikrofon için sayfanın https:// üzerinden açılması gerekir.");
+}
+})();
+</script>
+</body>
+</html>
